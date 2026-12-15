@@ -1,5 +1,6 @@
 package comcl.duoc.appbogados.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -138,7 +139,8 @@ fun LectorPdfScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                border = BorderStroke(1.5.dp, Color.Black)
                             ) {
                                 Column {
                                     Image(

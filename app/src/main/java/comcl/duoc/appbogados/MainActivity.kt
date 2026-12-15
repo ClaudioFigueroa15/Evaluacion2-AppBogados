@@ -23,7 +23,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AppBogadosTheme {
+            var modoOscuro by remember { mutableStateOf(false) }
+            val sesionActiva by sesionViewModel.sesionIniciada.collectAsState()
+
+            // Login y registro siempre en blanco; el modo oscuro solo aplica dentro de la sesión
+            AppBogadosTheme(darkTheme = modoOscuro && sesionActiva) {
                 var currentScreen by remember { mutableStateOf("login") }
                 var mostrandoPerfil by remember { mutableStateOf(false) }
                 val sesionIniciada by sesionViewModel.sesionIniciada.collectAsState()
@@ -38,6 +42,8 @@ class MainActivity : ComponentActivity() {
                         CarpetasScreen(
                             sesionViewModel = sesionViewModel,
                             lectorPdfViewModel = lectorPdfViewModel,
+                            modoOscuro = modoOscuro,
+                            onToggleTema = { modoOscuro = !modoOscuro },
                             onProfileClick = { mostrandoPerfil = true },
                             onLogout = {
                                 mostrandoPerfil = false

@@ -2,6 +2,7 @@ package comcl.duoc.appbogados.ui
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,14 +14,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import comcl.duoc.appbogados.R
+import comcl.duoc.appbogados.ui.theme.CafePalido
 import comcl.duoc.appbogados.viewmodel.LectorPdfViewModel
 import comcl.duoc.appbogados.viewmodel.SesionViewModel
 
@@ -29,6 +33,8 @@ import comcl.duoc.appbogados.viewmodel.SesionViewModel
 fun CarpetasScreen(
     sesionViewModel: SesionViewModel,
     lectorPdfViewModel: LectorPdfViewModel,
+    modoOscuro: Boolean,
+    onToggleTema: () -> Unit,
     onProfileClick: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -83,10 +89,14 @@ fun CarpetasScreen(
         coincideBusqueda && coincideCategoria
     }
 
+    val fondo = if (modoOscuro) MaterialTheme.colorScheme.background else CafePalido
+
     Scaffold(
+        containerColor = fondo,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = fondo),
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -133,6 +143,9 @@ fun CarpetasScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = onToggleTema) {
+                        Text(text = if (modoOscuro) "☀ Claro" else "🌙 Oscuro")
+                    }
                     TextButton(onClick = onLogout) {
                         Text(text = "Cerrar Sesión")
                     }
@@ -150,6 +163,10 @@ fun CarpetasScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = { Text("Buscar documento legal...") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                ),
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -184,61 +201,130 @@ fun CarpetasScreen(
                 ) {
                     CircularProgressIndicator()
                 }
-            } else if (documentosFiltrados.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No se encontraron documentos en esta categoría.")
-                }
             } else {
+                val borde = if (modoOscuro) Color(0xFFE0E0E0) else Color.Black
+                // Carpeta 1: 2 archivos, Carpeta 2: el resto (1), Carpeta 3: vacía
+                val carpetas = listOf(
+                    "Carpeta 1" to documentos.take(2),
+                    "Carpeta 2" to documentos.drop(2),
+                    "Carpeta 3" to emptyList()
+                )
+
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(documentosFiltrados) { doc ->
+                    items(carpetas) { (nombreCarpeta, docsCarpeta) ->
+                        val visibles = docsCarpeta.filter { it in documentosFiltrados }
+                        var expandida by rememberSaveable(nombreCarpeta) { mutableStateOf(false) }
+
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    lectorPdfViewModel.seleccionarDocumento(doc)
-                                },
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            border = BorderStroke(1.5.dp, borde)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f)
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { expandida = !expandida }
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = doc.titulo,
-                                        style = MaterialTheme.typography.titleMedium
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_folder),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp)
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = nombreCarpeta,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Text(
+                                            text = when (visibles.size) {
+                                                0 -> "Sin archivos"
+                                                1 -> "1 archivo"
+                                                else -> "${visibles.size} archivos"
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Text(
-                                        text = if (!doc.contenido.isNullOrBlank()) {
-                                            doc.contenido.take(90)
-                                        } else {
-                                            "Toca para abrir documento PDF"
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = if (expandida) "▴" else "▾",
+                                        style = MaterialTheme.typography.titleMedium
                                     )
                                 }
 
-                                if (!doc.pdf_base64.isNullOrBlank()) {
-                                    IconButton(
-                                        onClick = { lectorPdfViewModel.descargarDocumento(doc) },
-                                        enabled = !descargando
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_download),
-                                            contentDescription = "Descargar ${doc.titulo}",
-                                            tint = MaterialTheme.colorScheme.primary
+                                if (expandida) {
+                                    HorizontalDivider(color = borde)
+                                    if (visibles.isEmpty()) {
+                                        Text(
+                                            text = "Esta carpeta está vacía.",
+                                            modifier = Modifier.padding(16.dp),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    } else {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            visibles.forEach { doc ->
+                                                Card(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            lectorPdfViewModel.seleccionarDocumento(doc)
+                                                        },
+                                                    colors = CardDefaults.cardColors(
+                                                        containerColor = MaterialTheme.colorScheme.surface
+                                                    ),
+                                                    border = BorderStroke(1.dp, borde)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(12.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = doc.titulo,
+                                                                style = MaterialTheme.typography.titleMedium
+                                                            )
+                                                            Spacer(modifier = Modifier.height(4.dp))
+                                                            Text(
+                                                                text = if (!doc.contenido.isNullOrBlank()) {
+                                                                    doc.contenido.take(90)
+                                                                } else {
+                                                                    "Toca para abrir documento PDF"
+                                                                },
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                        if (!doc.pdf_base64.isNullOrBlank()) {
+                                                            IconButton(
+                                                                onClick = { lectorPdfViewModel.descargarDocumento(doc) },
+                                                                enabled = !descargando
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(id = R.drawable.ic_download),
+                                                                    contentDescription = "Descargar ${doc.titulo}",
+                                                                    tint = MaterialTheme.colorScheme.primary
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
